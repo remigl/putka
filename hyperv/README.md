@@ -83,6 +83,8 @@ hyperv/
 ├── Test-KaputIsolation.ps1        vérifications côté Windows
 ├── Uninstall-Kaput.ps1            désinstallation
 ├── Kaput.cmd                      lanceur
+├── installer/kaput.iss            installateur Windows (Inno Setup)
+├── tests/Run-Tests.ps1            tests exécutés en CI sur Windows
 ├── assets/kaput.ico, kaput-256.png
 ├── config/kaput.psd1
 ├── lib/Kaput.psm1
@@ -110,6 +112,19 @@ Tout le code est dans ce dossier. Il n'y a ni pseudo-code ni dépendance externe
 et le module Hyper-V, fournis par Windows, plus les paquets Debian officiels dans la VM.
 
 ## F. Installation
+
+### Le plus simple : l'installateur
+
+1. Téléchargez **`Kaput-Setup-….exe`** depuis la page
+   [Releases](https://github.com/remigl/putka/releases/latest).
+2. Double-cliquez dessus. L'installateur n'est pas encore signé, donc Windows affiche « Windows a protégé
+   votre ordinateur » : cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
+3. Suivez l'assistant. Si Hyper-V doit être activé, Windows redémarre et l'installation reprend seule à la
+   reconnexion. La préparation de l'image prend ensuite 10 à 30 minutes, dans une fenêtre bleue.
+4. Lancez **Kaput** depuis le Bureau ou le menu Démarrer. Le menu Démarrer propose aussi « Mettre à jour le
+   navigateur Kaput », « Vérifier l'isolation Kaput » et « Désinstaller Kaput ».
+
+### Sans installateur (scripts)
 
 1. Téléchargez le dépôt (bouton **Code → Download ZIP** sur GitHub) et décompressez-le.
 2. Ouvrez **Windows PowerShell en tant qu'administrateur** (clic droit sur Démarrer → « Terminal

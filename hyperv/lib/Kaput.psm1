@@ -259,21 +259,14 @@ function Get-KaputVmConnectConfigPath {
     return Join-Path $dir ('vmconnect.rdp.{0}.config' -f $VMId)
 }
 
-function Set-KaputVmConnectConfig {
-    param([Parameter(Mandatory)][string]$VMName)
-    $cfg = Get-KaputConfig
-    $vm = Get-VM -Name $VMName
-    $path = Get-KaputVmConnectConfigPath -VMId $vm.Id
-    $dir = Split-Path -Parent $path
-    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-    Assert-KaputNoReparsePoint -Path $dir
-    if (Test-Path -LiteralPath $path) { Assert-KaputNoReparsePoint -Path $path; Remove-Item -LiteralPath $path -Force }
-
+function ConvertTo-KaputVmConnectXml {
+    # Réglages VMConnect : toutes les redirections coupées sauf la sortie audio.
+    param([Parameter(Mandatory)][string]$VMName, [int]$Width = 1600, [int]$Height = 900)
     $settings = @(
         @('AudioCaptureRedirectionMode', 'System.Boolean', 'False'),
         @('AudioPlaybackRedirectionMode', 'Microsoft.Virtualization.Client.RdpOptions+AudioPlaybackRedirectionType', 'AUDIO_MODE_REDIRECT'),
         @('ClipboardRedirection', 'System.Boolean', 'False'),
-        @('DesktopSize', 'System.Drawing.Size', ('{0}, {1}' -f $cfg.DesktopWidth, $cfg.DesktopHeight)),
+        @('DesktopSize', 'System.Drawing.Size', ('{0}, {1}' -f $Width, $Height)),
         @('EnablePrinterRedirection', 'System.Boolean', 'False'),
         @('FullScreen', 'System.Boolean', 'False'),
         @('PrinterRedirection', 'System.Boolean', 'False'),
@@ -300,7 +293,20 @@ function Set-KaputVmConnectConfig {
     }
     [void]$sb.AppendLine('  </Microsoft.Virtualization.Client.RdpOptions>')
     [void]$sb.AppendLine('</configuration>')
-    [System.IO.File]::WriteAllText($path, $sb.ToString(), $script:Utf8NoBom)
+    return $sb.ToString()
+}
+
+function Set-KaputVmConnectConfig {
+    param([Parameter(Mandatory)][string]$VMName)
+    $cfg = Get-KaputConfig
+    $vm = Get-VM -Name $VMName
+    $path = Get-KaputVmConnectConfigPath -VMId $vm.Id
+    $dir = Split-Path -Parent $path
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    Assert-KaputNoReparsePoint -Path $dir
+    if (Test-Path -LiteralPath $path) { Assert-KaputNoReparsePoint -Path $path; Remove-Item -LiteralPath $path -Force }
+    $xml = ConvertTo-KaputVmConnectXml -VMName $VMName -Width $cfg.DesktopWidth -Height $cfg.DesktopHeight
+    [System.IO.File]::WriteAllText($path, $xml, $script:Utf8NoBom)
     # Seuls SYSTEM et les administrateurs (jeton élevé) peuvent le modifier ; niveau d'intégrité élevé.
     & icacls.exe $path '/inheritance:r' '/grant:r' '*S-1-5-18:F' '*S-1-5-32-544:F' "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):R" | Out-Null
     & icacls.exe $path '/setintegritylevel' 'H' | Out-Null
@@ -617,4 +623,4 @@ function Set-KaputKeepAwake {
     [void][Kaput.Power]::SetThreadExecutionState($flags)
 }
 
-Export-ModuleMember -Function *-Kaput*, Assert-KaputNoReparsePoint, Test-IPv4InPrefix, Test-KaputPrivateIPv4, Get-KaputDeniedIPv4Ranges, Add-KaputVhdFooter, New-KaputCheck
+Export-ModuleMember -Function *-Kaput*, ConvertTo-KaputVmConnectXml, Assert-KaputNoReparsePoint, Test-IPv4InPrefix, Test-KaputPrivateIPv4, Get-KaputDeniedIPv4Ranges, Add-KaputVhdFooter, New-KaputCheck

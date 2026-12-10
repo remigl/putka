@@ -12,7 +12,7 @@
     6. Crée le raccourci « Kaput » sur le Bureau.
 #>
 [CmdletBinding()]
-param([switch]$SkipBaseBuild)
+param([switch]$SkipBaseBuild, [switch]$FromInstaller)
 
 $ErrorActionPreference = 'Stop'
 $env:PSModulePath = "$env:WINDIR\System32\WindowsPowerShell\v1.0\Modules"
@@ -22,6 +22,9 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 }
 
 Write-Host 'Installation de Kaput (édition Hyper-V)' -ForegroundColor DarkRed
+$Host.UI.RawUI.WindowTitle = 'Installation de Kaput'
+$code = 0
+try {
 
 # --- 1. Prérequis ---------------------------------------------------------------
 $os = Get-CimInstance Win32_OperatingSystem
@@ -38,6 +41,7 @@ if ($feature.State -ne 'Enabled') {
     Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart | Out-Null
     Write-Host 'Hyper-V est activé. Redémarrez Windows, puis relancez Install-Kaput.ps1.' -ForegroundColor Yellow
     Write-Host 'Remarque : VirtualBox et VMware fonctionneront ensuite au-dessus de Hyper-V (plus lentement).' -ForegroundColor Gray
+    $code = 3010
     exit 3010
 }
 
@@ -73,7 +77,8 @@ Register-ScheduledTask -TaskName 'Kaput-Cleanup' -Action $action -Trigger $trigg
 # --- 4. Image de base -------------------------------------------------------------
 if (-not $SkipBaseBuild) { & (Join-Path $target 'Build-KaputBase.ps1') }
 
-# --- 5. Raccourci ------------------------------------------------------------------
+# --- 5. Raccourci (l'installateur .exe crée les siens) --------------------------
+if (-not $FromInstaller) {
 $desktop = [Environment]::GetFolderPath('CommonDesktopDirectory')
 $lnkPath = Join-Path $desktop 'Kaput.lnk'
 $shell = New-Object -ComObject WScript.Shell
@@ -87,7 +92,22 @@ $lnk.Description = 'Kaput — naviguer en sécurité'
 $lnk.Save()
 # Coche « Exécuter en tant qu'administrateur » dans le raccourci.
 $bytes = [IO.File]::ReadAllBytes($lnkPath); $bytes[0x15] = $bytes[0x15] -bor 0x20; [IO.File]::WriteAllBytes($lnkPath, $bytes)
+}
 
 Write-Host ''
 Test-KaputHostCompliance | Format-Table Test, Resultat, Detail -AutoSize
 Write-KaputLog 'Installation terminée. Double-cliquez sur « Kaput » sur le Bureau.' 'OK'
+}
+catch {
+    $code = 1
+    Write-Host ''
+    Write-Host "ERREUR : $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host 'Corrigez le problème puis relancez l''installation. Aucune session n''a été créée.' -ForegroundColor Gray
+}
+finally {
+    if ($FromInstaller -and $code -ne 3010) {
+        Write-Host ''
+        if ($code -eq 0) { Start-Sleep -Seconds 5 } else { Read-Host 'Appuyez sur Entrée pour fermer' | Out-Null }
+    }
+}
+exit $code
