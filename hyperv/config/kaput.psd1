@@ -8,6 +8,7 @@
     PrefixLength   = 24
     HostIp         = '10.254.254.1'     # adresse de Windows sur le commutateur Kaput (passerelle NAT)
     GuestIp        = '10.254.254.2'     # adresse fixe de la VM
+    BuildGuestIp   = '10.254.254.3'     # adresse de la VM de mise à jour (peut tourner pendant une session)
     SwitchName     = 'KaputSwitch'
     NatName        = 'KaputNAT'
 
@@ -38,7 +39,10 @@
     ChecksumFile   = 'SHA512SUMS'
     # Optionnel : épingler l'empreinte SHA-512 attendue (vérifiée hors ligne). Vide = confiance HTTPS.
     ImageSha512    = ''
-    BaseMaxAgeDays = 7                  # au-dela, Kaput demande de reconstruire l'image (mises a jour)
+    # Mises à jour automatiques : une tâche Windows reconstruit l'image en arrière-plan.
+    UpdateIntervalDays = 6              # âge à partir duquel la tâche quotidienne reconstruit l'image
+    BaseMaxAgeDays = 7                  # au-delà : avertissement et mise à jour lancée en arrière-plan
+    BaseHardMaxAgeDays = 14             # au-delà : mise à jour obligatoire avant toute session
     ProvisionTimeoutMinutes = 45
 
     # --- Destruction ------------------------------------------------------

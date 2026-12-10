@@ -74,8 +74,23 @@ $trigger = New-ScheduledTaskTrigger -AtStartup
 $principalTask = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
 Register-ScheduledTask -TaskName 'Kaput-Cleanup' -Action $action -Trigger $trigger -Principal $principalTask -Force | Out-Null
 
+# Mises à jour automatiques du navigateur et de Linux : chaque jour à 3 h (ou dès que le PC est allumé
+# si l'heure a été manquée), l'image est reconstruite si elle a plus de 6 jours. Rien à faire à la main.
+$updAction = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" `
+    -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$target\Build-KaputBase.ps1`" -IfOlderThanDays $((Get-KaputConfig).UpdateIntervalDays)"
+$updTriggers = @(
+    (New-ScheduledTaskTrigger -Daily -At 3am),
+    (New-ScheduledTaskTrigger -AtStartup)
+)
+$updTriggers[1].Delay = 'PT10M'
+$updSettings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RunOnlyIfNetworkAvailable -AllowStartIfOnBatteries `
+    -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+Register-ScheduledTask -TaskName 'Kaput-Update' -Action $updAction -Trigger $updTriggers -Principal $principalTask `
+    -Settings $updSettings -Description 'Met à jour automatiquement le navigateur isolé de Kaput.' -Force | Out-Null
+
 # --- 4. Image de base -------------------------------------------------------------
-if (-not $SkipBaseBuild) { & (Join-Path $target 'Build-KaputBase.ps1') }
+# Ne reconstruit pas une image encore fraîche (réinstallation, nouvelle version de Kaput).
+if (-not $SkipBaseBuild) { & (Join-Path $target 'Build-KaputBase.ps1') -IfOlderThanDays (Get-KaputConfig).UpdateIntervalDays }
 
 # --- 5. Raccourci (l'installateur .exe crée les siens) --------------------------
 if (-not $FromInstaller) {

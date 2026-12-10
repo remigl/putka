@@ -495,15 +495,37 @@ function Remove-KaputSession {
     return $report
 }
 
+function Test-KaputMutexHeld {
+    # Vrai si un autre processus Kaput détient ce verrou (session en cours ou mise à jour en cours).
+    param([Parameter(Mandatory)][string]$Name)
+    $m = New-Object System.Threading.Mutex($false, $Name)
+    try {
+        $got = $false
+        try { $got = $m.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $got = $true }
+        if ($got) { $m.ReleaseMutex(); return $false }
+        return $true
+    } finally { $m.Dispose() }
+}
+
 function Remove-KaputOrphans {
-    # Nettoie les sessions laissées par un arrêt brutal (plantage, coupure de courant).
+    # Nettoie les sessions laissées par un arrêt brutal (plantage, coupure de courant), sans jamais
+    # toucher à une session ou à une mise à jour en cours dans un autre processus.
+    param([switch]$SessionsOnly, [switch]$BuildOnly)
     $cfg = Get-KaputConfig
     $found = 0
-    foreach ($vm in Get-VM -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "$($script:VmNamePrefix)*" -or $_.Name -eq $script:BuildVmName }) {
+    $sessionBusy = Test-KaputMutexHeld -Name 'Global\Kaput-Session'
+    $buildBusy = Test-KaputMutexHeld -Name 'Global\Kaput-Build'
+    foreach ($vm in Get-VM -ErrorAction SilentlyContinue) {
+        $isSession = $vm.Name -like "$($script:VmNamePrefix)*"
+        $isBuild = $vm.Name -eq $script:BuildVmName
+        if ($isSession -and ($BuildOnly -or $sessionBusy)) { continue }
+        if ($isBuild -and ($SessionsOnly -or $buildBusy)) { continue }
+        if (-not ($isSession -or $isBuild)) { continue }
         Write-KaputLog "Session orpheline détectée ($($vm.Name)) : destruction." 'WARN'
         Remove-KaputSession -VMName $vm.Name -GracefulSeconds 0 | Out-Null
         $found++
     }
+    if ($BuildOnly -or $sessionBusy) { return $found }
     if (Test-Path -LiteralPath $cfg.SessionsDir) {
         foreach ($d in Get-ChildItem -LiteralPath $cfg.SessionsDir -Directory -ErrorAction SilentlyContinue) {
             Remove-Item -LiteralPath $d.FullName -Recurse -Force -ErrorAction SilentlyContinue
@@ -605,11 +627,31 @@ function Test-KaputHostCompliance {
         $ro = (Get-Item -LiteralPath $info.Path).IsReadOnly
         $r += New-KaputCheck 'Image de base en lecture seule' $ro
     }
+    $task = Get-ScheduledTask -TaskName 'Kaput-Update' -ErrorAction SilentlyContinue
+    $r += New-KaputCheck 'Mises à jour automatiques programmées (recommandé)' ($null -ne $task -and $task.State -ne 'Disabled')
     $leftover = @(Get-VM -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "$($script:VmNamePrefix)*" })
     $r += New-KaputCheck 'Aucune session résiduelle' ($leftover.Count -eq 0)
     $bl = $null; try { $bl = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop } catch { }
     $r += New-KaputCheck 'Disque système chiffré (BitLocker) — recommandé' ($bl -and $bl.ProtectionStatus -eq 'On') 'sans chiffrement, des traces peuvent subsister sur le disque'
     return $r
+}
+
+function Remove-KaputStaleBases {
+    # Supprime les anciennes images de base qui ne servent plus à aucune session.
+    $cfg = Get-KaputConfig
+    $info = $null; try { $info = Get-KaputBaseInfo } catch { }
+    foreach ($f in Get-ChildItem -LiteralPath $cfg.BaseDir -Filter 'kaput-base-*.vhdx' -ErrorAction SilentlyContinue) {
+        if ($info -and $f.Name -eq $info.File) { continue }
+        try { $f.IsReadOnly = $false; Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop }
+        catch { $f.IsReadOnly = $true }   # encore utilisée par une session : ce sera pour la prochaine fois
+    }
+}
+
+function Get-KaputUpdateStatus {
+    $cfg = Get-KaputConfig
+    $p = Join-Path $cfg.BaseDir 'update-status.json'
+    if (-not (Test-Path -LiteralPath $p)) { return $null }
+    try { return Get-Content -LiteralPath $p -Raw | ConvertFrom-Json } catch { return $null }
 }
 
 function Set-KaputKeepAwake {
@@ -623,4 +665,4 @@ function Set-KaputKeepAwake {
     [void][Kaput.Power]::SetThreadExecutionState($flags)
 }
 
-Export-ModuleMember -Function *-Kaput*, ConvertTo-KaputVmConnectXml, Assert-KaputNoReparsePoint, Test-IPv4InPrefix, Test-KaputPrivateIPv4, Get-KaputDeniedIPv4Ranges, Add-KaputVhdFooter, New-KaputCheck
+Export-ModuleMember -Function *-Kaput*, Test-KaputMutexHeld, Remove-KaputStaleBases, ConvertTo-KaputVmConnectXml, Assert-KaputNoReparsePoint, Test-IPv4InPrefix, Test-KaputPrivateIPv4, Get-KaputDeniedIPv4Ranges, Add-KaputVhdFooter, New-KaputCheck

@@ -27,13 +27,14 @@ Puis double-cliquez sur **Kaput** sur le Bureau.
   de micro.
 - **Internet uniquement** : Windows, votre réseau local et votre box sont bloqués par Hyper-V, en
   dehors de la VM.
+- **Mises à jour automatiques** de Firefox et de Linux, sans aucune action de votre part.
 - **Contrôle d'isolation** affiché à chaque démarrage, et **destruction vérifiée** à la fermeture.
 
 ### Limites
 
 Une VM réduit fortement le risque, sans le supprimer : une faille critique d'Hyper-V resterait
-exploitable. Gardez Windows à jour, activez BitLocker, et mettez à jour le navigateur chaque semaine
-(menu Démarrer → **Mettre à jour le navigateur Kaput**). Tous les détails sont dans le
+exploitable. Gardez Windows à jour et activez BitLocker. Le navigateur se met à jour **tout seul** :
+une tâche Windows reconstruit l'image en arrière-plan quand elle a plus de 6 jours. Tous les détails sont dans le
 [guide](https://github.com/remigl/putka/blob/main/hyperv/README.md).
 
 Vérifiez votre téléchargement avec `SHA256SUMS.txt`.

@@ -32,6 +32,17 @@ $cfg = Get-KaputConfig
 Check 'Configuration lisible' ($cfg.SubnetCidr -eq '10.254.254.0/24')
 Check 'Passerelle dans le sous-réseau' (Test-IPv4InPrefix -Ip $cfg.HostIp -Prefix $cfg.SubnetPrefix -Length $cfg.PrefixLength)
 
+Check 'VM de mise à jour sur une autre adresse que les sessions' (($cfg.BuildGuestIp -ne $cfg.GuestIp) -and (Test-IPv4InPrefix -Ip $cfg.BuildGuestIp -Prefix $cfg.SubnetPrefix -Length $cfg.PrefixLength))
+Check 'Délais de mise à jour cohérents (6 < 7 < 14 jours)' (($cfg.UpdateIntervalDays -lt $cfg.BaseMaxAgeDays) -and ($cfg.BaseMaxAgeDays -lt $cfg.BaseHardMaxAgeDays))
+
+# Verrou : une mise à jour en cours dans un autre processus doit être détectée.
+$name = 'Global\Kaput-Test-' + [Guid]::NewGuid()
+Check 'Verrou libre détecté comme libre' (-not (Test-KaputMutexHeld -Name $name))
+$job = Start-Job -ScriptBlock { param($n) $m = New-Object System.Threading.Mutex($false, $n); [void]$m.WaitOne(); Start-Sleep -Seconds 20; $m.ReleaseMutex() } -ArgumentList $name
+Start-Sleep -Seconds 8
+Check 'Verrou tenu par un autre processus détecté' (Test-KaputMutexHeld -Name $name)
+Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue
+
 # 3. Classification des adresses (ce qui doit être refusé à la VM)
 $cases = @{
     '10.254.254.1' = $true; '192.168.1.1' = $true; '172.16.5.4' = $true; '172.31.255.255' = $true

@@ -62,22 +62,38 @@ try {
     $orphans = Remove-KaputOrphans
     if ($orphans -gt 0) { Write-KaputLog "$orphans élément(s) d'une session précédente détruit(s)." 'WARN' }
     $hostChecks = Test-KaputHostCompliance
-    $blocking = $hostChecks | Where-Object { -not $_.Pass -and $_.Test -notlike '*recommandé*' -and $_.Test -notlike 'Image de base récente*' }
+    $blocking = $hostChecks | Where-Object { -not $_.Pass -and $_.Test -notlike '*recommandé*' -and $_.Test -notlike 'Image de base*' }
     if ($blocking) { $blocking | Format-Table Test, Resultat, Detail -AutoSize | Out-Host; throw 'Configuration de Windows non conforme : relancez Install-Kaput.ps1.' }
     $hostChecks | Where-Object { -not $_.Pass } | ForEach-Object { Write-KaputLog "$($_.Test) : $($_.Detail)" 'WARN' }
 
     # 2. Mises à jour
     Write-KaputLog '2/7 Vérification des mises à jour de l''image'
-    $info = Get-KaputBaseInfo
-    if (-not $info) { throw 'Image de base absente : lancez Build-KaputBase.ps1.' }
-    $age = ((Get-Date) - [DateTime]$info.Created).TotalDays
-    if ($age -ge $cfg.BaseMaxAgeDays -and -not $SkipAgeCheck) {
-        Write-KaputLog ('L''image a {0:N0} jours : Firefox et Linux ne sont plus à jour.' -f $age) 'WARN'
-        $answer = Read-Host 'Reconstruire l''image maintenant (10 à 30 min) ? [O/n]'
-        if ($answer -notmatch '^[nN]') {
+    # Les mises à jour sont automatiques (tâche « Kaput-Update »). Ce bloc ne fait que rattraper un retard.
+    $getAge = {
+        $i = $null; try { $i = Get-KaputBaseInfo } catch { }
+        if ($i -and (Test-Path -LiteralPath $i.Path)) { ((Get-Date) - [DateTime]$i.Created).TotalDays } else { [double]::MaxValue }
+    }
+    $age = & $getAge
+    $status = Get-KaputUpdateStatus
+    if ($status -and -not $status.Succeeded) {
+        Write-KaputLog "La dernière mise à jour automatique a échoué ($($status.Error)). Elle sera retentée." 'WARN'
+    }
+    if ($age -ge $cfg.BaseHardMaxAgeDays -and -not $SkipAgeCheck) {
+        if (Test-KaputMutexHeld -Name 'Global\Kaput-Build') {
+            Write-KaputLog 'Une mise à jour du navigateur est en cours : Kaput attend qu''elle se termine…'
+            while (Test-KaputMutexHeld -Name 'Global\Kaput-Build') { Start-Sleep -Seconds 5; Write-Host '.' -NoNewline }
+            Write-Host ''
+        } else {
+            Write-KaputLog 'Le navigateur doit être mis à jour avant de naviguer. C''est automatique : 10 à 30 minutes.' 'WARN'
             & (Join-Path $PSScriptRoot 'Build-KaputBase.ps1')
-            $info = Get-KaputBaseInfo
         }
+        $age = & $getAge
+        if ($age -ge $cfg.BaseHardMaxAgeDays) { throw 'La mise à jour du navigateur n''a pas abouti. Vérifiez la connexion Internet puis relancez Kaput.' }
+    } elseif ($age -ge $cfg.BaseMaxAgeDays) {
+        Write-KaputLog ('Navigateur mis à jour il y a {0:N0} jours : une mise à jour démarre en arrière-plan pour les prochaines sessions.' -f $age) 'WARN'
+        try { Start-ScheduledTask -TaskName 'Kaput-Update' -ErrorAction Stop } catch { }
+    } else {
+        Write-KaputLog ('Navigateur à jour (image de {0:N0} jour(s))' -f [Math]::Floor($age)) 'OK'
     }
 
     # 3. Intégrité

@@ -15,9 +15,16 @@
 
 .PARAMETER Watch
     Ouvre la console de la VM de construction pour suivre la progression.
+
+.PARAMETER IfOlderThanDays
+    Ne reconstruit que si l'image actuelle a au moins ce nombre de jours (utilisé par la tâche automatique).
+
+    En temps normal, il n'y a rien à lancer : la tâche planifiée « Kaput-Update » exécute ce script chaque
+    jour et ne reconstruit l'image que si elle a plus de 6 jours. Elle peut tourner pendant une session :
+    la nouvelle image ne sert qu'aux sessions suivantes.
 #>
 [CmdletBinding()]
-param([switch]$Watch)
+param([switch]$Watch, [int]$IfOlderThanDays = 0)
 
 $ErrorActionPreference = 'Stop'
 $env:PSModulePath = "$env:WINDIR\System32\WindowsPowerShell\v1.0\Modules"
@@ -25,9 +32,30 @@ Import-Module (Join-Path $PSScriptRoot 'lib\Kaput.psm1') -Force
 Assert-KaputAdmin
 Assert-KaputHyperV
 $cfg = Get-KaputConfig
+
+# Une seule mise à jour à la fois.
+$buildMutex = New-Object System.Threading.Mutex($false, 'Global\Kaput-Build')
+$ownsBuild = $false
+try { $ownsBuild = $buildMutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $ownsBuild = $true }
+if (-not $ownsBuild) { Write-KaputLog 'Une mise à jour de l''image est déjà en cours.'; exit 0 }
+
+$current = $null; try { $current = Get-KaputBaseInfo } catch { }
+if ($IfOlderThanDays -gt 0 -and $current -and (Test-Path -LiteralPath $current.Path)) {
+    $age = ((Get-Date) - [DateTime]$current.Created).TotalDays
+    if ($age -lt $IfOlderThanDays) {
+        $buildMutex.ReleaseMutex(); $buildMutex.Dispose()
+        exit 0
+    }
+}
+
 Initialize-KaputDirectories
 Initialize-KaputNetwork
-Remove-KaputOrphans | Out-Null
+Remove-KaputOrphans -BuildOnly | Out-Null
+Remove-KaputStaleBases
+$statusPath = Join-Path $cfg.BaseDir 'update-status.json'
+$succeeded = $false
+$failure = ''
+Write-KaputLog 'Mise à jour de l''image du navigateur'
 
 $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
 $work = Join-Path $cfg.BuildDir $stamp
@@ -128,7 +156,7 @@ ethernets:
       driver: hv_netvsc
     dhcp4: false
     dhcp6: false
-    addresses: ['$($cfg.GuestIp)/$($cfg.PrefixLength)']
+    addresses: ['$($cfg.BuildGuestIp)/$($cfg.PrefixLength)']
     routes:
       - to: 0.0.0.0/0
         via: '$($cfg.HostIp)'
@@ -181,7 +209,6 @@ ethernets:
     & icacls.exe $finalPath '/reset' | Out-Null
     (Get-Item -LiteralPath $finalPath).IsReadOnly = $true
     $sha = (Get-FileHash -LiteralPath $finalPath -Algorithm SHA256).Hash
-    $previous = Get-KaputBaseInfo
     [pscustomobject]@{
         File             = $finalName
         Sha256           = $sha
@@ -189,13 +216,25 @@ ethernets:
         SourceImage      = $cfg.ImageBaseUrl + $cfg.ImageFileName
         SourceSha512     = $expected
     } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $cfg.BaseDir 'base.json') -Encoding UTF8
-    if ($previous -and $previous.File -ne $finalName -and (Test-Path -LiteralPath $previous.Path)) {
-        (Get-Item -LiteralPath $previous.Path).IsReadOnly = $false
-        Remove-Item -LiteralPath $previous.Path -Force
-    }
+    Remove-KaputStaleBases   # l'ancienne image reste tant qu'une session l'utilise
+    $succeeded = $true
     Write-KaputLog "Image de base prête : $finalName" 'OK'
 }
+catch {
+    $failure = $_.Exception.Message
+    Write-KaputLog "Échec de la mise à jour de l'image : $failure" 'ERROR'
+    throw
+}
 finally {
+    $prev = Get-KaputUpdateStatus
+    $lastSuccess = if ($succeeded) { (Get-Date).ToString('o') } elseif ($prev) { $prev.LastSuccess } else { $null }
+    [pscustomobject]@{
+        LastAttempt = (Get-Date).ToString('o')
+        LastSuccess = $lastSuccess
+        Succeeded   = $succeeded
+        Error       = $failure
+    } | ConvertTo-Json | Set-Content -LiteralPath $statusPath -Encoding UTF8
     if (Get-VM -Name 'Kaput-Build' -ErrorAction SilentlyContinue) { Remove-KaputSession -VMName 'Kaput-Build' -SessionDir $work -GracefulSeconds 0 | Out-Null }
     if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+    $buildMutex.ReleaseMutex(); $buildMutex.Dispose()
 }

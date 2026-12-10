@@ -161,8 +161,26 @@ Windows → raccourci Kaput (UAC) → vérifications → VM neuve → Linux → 
    usage de chaque session (« Activer les DRM »).
 6. Fermez Firefox ou la fenêtre : la console détruit la session et affiche le rapport.
 
-Image de plus de 7 jours : Kaput propose de la reconstruire (c'est ainsi que Firefox reçoit ses
-correctifs). Reconstruction manuelle : `Build-KaputBase.ps1` dans un PowerShell administrateur.
+### Mises à jour : automatiques
+
+Il n'y a **rien à faire chaque semaine**. La tâche Windows **Kaput-Update** vérifie l'image tous les jours à
+3 h, ou dès que le PC est allumé si l'heure a été manquée. Quand l'image a plus de 6 jours, la tâche la
+reconstruit en arrière-plan, sans fenêtre, avec les derniers correctifs de Firefox et de Linux. Elle peut
+tourner pendant une session : la nouvelle image sert aux sessions suivantes. L'ancienne est supprimée dès
+qu'elle ne sert plus.
+
+Au lancement, Kaput rattrape tout retard :
+- **moins de 7 jours** : rien à signaler ;
+- **de 7 à 14 jours** (PC resté éteint, mise à jour en échec) : la session démarre et une mise à jour est
+  lancée en arrière-plan ;
+- **plus de 14 jours** : la mise à jour est faite automatiquement **avant** la session, qui attend 10 à
+  30 minutes. Naviguer avec un navigateur aussi ancien serait trop risqué.
+
+Les échecs (pas d'Internet, manque de mémoire) sont signalés au lancement suivant et retentés
+automatiquement. Le menu Démarrer propose aussi « Kaput – forcer la mise à jour maintenant (facultatif) ».
+
+Seule exception : une **nouvelle version de Kaput lui-même** (nouvel installateur) doit être installée à
+la main depuis la page Releases. Elle conserve l'image existante.
 
 ## H. Configuration de sécurité
 
@@ -177,7 +195,7 @@ correctifs). Reconstruction manuelle : `Build-KaputBase.ps1` dans un PowerShell 
 | Aucun DVD, port série, TPM virtuel, GPU, périphérique PCI ou USB | Hyper-V | Canaux et surfaces inutiles |
 | Services d'intégration désactivés sauf « Arrêt » : **pas de KVP** (qui envoie à la VM le nom de Windows), **pas de copie de fichiers**, pas d'heure, pas de VSS | Hyper-V | Fuite d'informations de l'hôte, transfert de fichiers |
 | VMConnect : presse-papiers, lecteurs, imprimantes, cartes à puce, USB, Plug-and-Play, WebAuthn et **micro** désactivés ; seule la **sortie** audio est redirigée. Réglages réécrits à chaque session, **verrouillés** (modifiables uniquement avec élévation) et surveillés pendant la session : toute activation interrompt la session | Windows | Copier-coller, glisser-déposer, accès aux lecteurs Windows |
-| Veille et veille prolongée bloquées pendant une session ; une seule session à la fois ; tâche SYSTEM de nettoyage au démarrage de Windows | Windows | RAM de la VM écrite dans `hiberfil.sys` ; session orpheline après une coupure |
+| Veille et veille prolongée bloquées pendant une session ; une seule session à la fois ; tâche SYSTEM de nettoyage au démarrage de Windows ; mise à jour quotidienne automatique de l'image (tâche SYSTEM) | Windows | RAM de la VM écrite dans `hiberfil.sys` ; session orpheline après une coupure |
 | xrdp n'écoute que le socket Hyper-V ; canaux presse-papiers, lecteurs, RAIL et vidéo désactivés côté VM | VM | Seconde couche si VMConnect était mal configuré |
 | Commutateur **interne**, NAT, ACL Hyper-V (voir §H.2) | Hyper-V | Accès à Windows, au LAN, aux services locaux |
 | Interface hôte réduite : partage de fichiers, client SMB, IPv6 et découverte désactivés ; pare-feu Windows bloquant tout trafic entrant depuis la VM | Windows | Services Windows exposés à la VM |

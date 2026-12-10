@@ -36,7 +36,7 @@ CloseApplications=no
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 
 [Messages]
-fr.WelcomeLabel2=Kaput crée une machine virtuelle Linux jetable, isolée de Windows, pour naviguer et regarder du streaming en sécurité.%n%nL'installation active Hyper-V si nécessaire (un redémarrage peut être demandé), puis prépare l'image du navigateur : comptez 10 à 30 minutes et une connexion Internet.
+fr.WelcomeLabel2=Kaput crée une machine virtuelle Linux jetable, isolée de Windows, pour naviguer et regarder du streaming en sécurité.%n%nL'installation active Hyper-V si nécessaire (un redémarrage peut être demandé), puis prépare l'image du navigateur : comptez 10 à 30 minutes et une connexion Internet.%n%nEnsuite, tout est automatique : le navigateur se met à jour seul chaque semaine, en arrière-plan.
 
 [Files]
 Source: "..\*"; DestDir: "{app}"; Excludes: "installer\*,tests\*"; Flags: recursesubdirs ignoreversion
@@ -44,7 +44,7 @@ Source: "..\*"; DestDir: "{app}"; Excludes: "installer\*,tests\*"; Flags: recurs
 [Icons]
 Name: "{autodesktop}\Kaput"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Start-Kaput.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\kaput.ico"; Comment: "Naviguer en sécurité"
 Name: "{group}\Kaput"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Start-Kaput.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\kaput.ico"; Comment: "Naviguer en sécurité"
-Name: "{group}\Mettre à jour le navigateur Kaput"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Start-Process powershell.exe -Verb RunAs -ArgumentList '-NoProfile -ExecutionPolicy Bypass -NoExit -File \""{app}\Build-KaputBase.ps1\""'"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\kaput.ico"
+Name: "{group}\Kaput - forcer la mise à jour maintenant (facultatif)"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Start-Process powershell.exe -Verb RunAs -ArgumentList '-NoProfile -ExecutionPolicy Bypass -NoExit -File \""{app}\Build-KaputBase.ps1\""'"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\kaput.ico"
 Name: "{group}\Vérifier l'isolation Kaput"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Start-Process powershell.exe -Verb RunAs -ArgumentList '-NoProfile -ExecutionPolicy Bypass -NoExit -File \""{app}\Test-KaputIsolation.ps1\""'"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\kaput.ico"
 Name: "{group}\Désinstaller Kaput"; Filename: "{uninstallexe}"
 

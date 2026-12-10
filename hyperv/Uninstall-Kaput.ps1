@@ -16,6 +16,7 @@ $cfg = Get-KaputConfig
 Remove-KaputOrphans | Out-Null
 Remove-KaputNetwork
 Unregister-ScheduledTask -TaskName 'Kaput-Cleanup' -Confirm:$false -ErrorAction SilentlyContinue
+Unregister-ScheduledTask -TaskName 'Kaput-Update' -Confirm:$false -ErrorAction SilentlyContinue
 if (Test-Path -LiteralPath $cfg.RootDir) {
     Get-ChildItem -LiteralPath $cfg.RootDir -Recurse -File | ForEach-Object { $_.IsReadOnly = $false }
     Remove-Item -LiteralPath $cfg.RootDir -Recurse -Force
