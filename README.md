@@ -4,9 +4,17 @@
 s'exécute dans une machine virtuelle Linux minimale, sans accès aux fichiers, aux processus ni au
 réseau local de l'hôte. Tout est détruit à la fermeture.
 
-> **État : phase 0 (conception).** Aucun binaire utilisable n'existe encore. Ce dépôt contient pour
-> l'instant l'analyse d'architecture, le threat model et les décisions d'architecture. N'utilisez pas
-> Kaput pour vous protéger tant qu'une release n'est pas publiée et auditée.
+## Deux éditions
+
+| Édition | État | Pour qui |
+|---|---|---|
+| **[Kaput — édition Hyper-V](hyperv/README.md)** | **Utilisable** (v1.0) | Windows 10/11 Pro : VM Debian jetable avec Firefox, streaming, DRM et son, isolée par Hyper-V |
+| Kaput natif | Conception (phase 0) | Windows et Linux : VMM Rust minimal, sans carte réseau virtuelle — la cible à long terme décrite ci-dessous |
+
+Pour utiliser Kaput aujourd'hui, suivez **[hyperv/README.md](hyperv/README.md)**.
+
+> **Kaput natif : phase 0 (conception).** Aucun binaire n'existe encore. Cette partie du dépôt contient
+> l'analyse d'architecture, le threat model et les décisions d'architecture.
 
 ## Principe
 
