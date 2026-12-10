@@ -1,0 +1,9 @@
+// Kaput : l'utilisateur de navigation peut éteindre la VM quand il ferme le navigateur. Rien d'autre.
+polkit.addRule(function (action, subject) {
+    if (subject.user === "kaput" &&
+        (action.id === "org.freedesktop.login1.power-off" ||
+         action.id === "org.freedesktop.login1.power-off-multiple-sessions" ||
+         action.id === "org.freedesktop.login1.power-off-ignore-inhibit")) {
+        return polkit.Result.YES;
+    }
+});

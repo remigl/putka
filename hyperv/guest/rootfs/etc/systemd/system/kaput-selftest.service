@@ -1,0 +1,13 @@
+[Unit]
+Description=Kaput - controle d'isolation au demarrage
+Wants=network-online.target
+After=network-online.target nftables.service systemd-resolved.service
+Before=xrdp.service xrdp-sesman.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/kaput-selftest
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target

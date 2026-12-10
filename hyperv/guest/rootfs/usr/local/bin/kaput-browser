@@ -1,0 +1,9 @@
+#!/bin/sh
+# Kaput — lance Firefox avec un profil neuf, en mémoire vive, propre à cette session.
+set -eu
+PROFILE="$HOME/.kaput-profile"
+mkdir -p "$PROFILE" "$HOME/Téléchargements"
+chmod 0700 "$PROFILE"
+START="file:///run/kaput/selftest.html"
+[ -r /run/kaput/selftest.html ] || START="about:blank"
+exec firefox-esr --no-remote --profile "$PROFILE" "$START"

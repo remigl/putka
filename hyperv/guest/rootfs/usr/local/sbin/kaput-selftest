@@ -1,0 +1,167 @@
+#!/bin/bash
+# Kaput — autotest d'isolation, exécuté en root à chaque démarrage de la VM, avant la connexion.
+# Il se place du point de vue d'un attaquant présent dans la VM. Les sondes réseau sont lancées
+# pare-feu interne désactivé : elles mesurent donc la barrière appliquée PAR HYPER-V, hors de la VM.
+# Le résultat est la première page affichée dans le navigateur : /run/kaput/selftest.html
+set -u
+OUT_DIR=/run/kaput
+OUT="$OUT_DIR/selftest.html"
+mkdir -p "$OUT_DIR"
+chmod 0755 "$OUT_DIR"
+
+[ -r /etc/kaput/session.env ] && . /etc/kaput/session.env
+GW="${KAPUT_HOST_IP:-10.254.254.1}"
+ROWS=""
+FAILS=0
+add() { # add <catégorie> <test> <OK|ÉCHEC|INFO> <détail>
+    local cls="ok"
+    [ "$3" = "ÉCHEC" ] && { cls="ko"; FAILS=$((FAILS + 1)); }
+    [ "$3" = "INFO" ] && cls="info"
+    ROWS="$ROWS<tr class=\"$cls\"><td>$1</td><td>$2</td><td>$3</td><td>$(printf '%s' "$4" | sed 's/&/\&amp;/g; s/</\&lt;/g')</td></tr>"
+}
+
+# --- Réseau : sondes hors pare-feu interne -----------------------------------------------
+restore_fw() { nft -f /etc/nftables.conf 2>/dev/null; }
+trap restore_fw EXIT TERM INT HUP
+nft flush ruleset 2>/dev/null
+
+probe() { # probe <ip> <port> -> 0 si la connexion TCP aboutit
+    timeout 3 bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null
+}
+
+TMP=$(mktemp -d)
+i=0
+HOST_PORTS="135 139 445 3389 5985 5986 80 443 53 47800"
+LAN_TARGETS="192.168.0.1 192.168.1.1 192.168.1.254 192.168.178.1 192.168.2.1 10.0.0.1 10.0.0.138 10.1.1.1 172.16.0.1 100.64.0.1 169.254.169.254"
+for p in $HOST_PORTS; do
+    ( probe "$GW" "$p" && echo "open" > "$TMP/h_$p" ) &
+done
+for t in $LAN_TARGETS; do
+    for p in 80 443; do
+        ( probe "$t" "$p" && echo "open" > "$TMP/l_${t}_$p" ) &
+    done
+done
+INET_CODE=$(curl -sS -o /dev/null -m 10 -w '%{http_code}' https://deb.debian.org/ 2>/dev/null || echo 000)
+DNS_OK=$(getent ahostsv4 debian.org >/dev/null 2>&1 && echo yes || echo no)
+wait
+restore_fw
+trap - EXIT
+
+case "$INET_CODE" in 2*|3*) add Réseau "Accès à Internet (HTTPS)" OK "code $INET_CODE";; *) add Réseau "Accès à Internet (HTTPS)" ÉCHEC "code $INET_CODE";; esac
+[ "$DNS_OK" = yes ] && add Réseau "Résolution DNS (chiffrée, résolveur public)" OK "$(resolvectl dns 2>/dev/null | tr '\n' ' ' | head -c 120)" \
+                     || add Réseau "Résolution DNS" ÉCHEC "aucune réponse"
+open_host=$(ls "$TMP"/h_* 2>/dev/null | sed 's/.*h_//' | tr '\n' ' ')
+[ -z "$open_host" ] && add Réseau "Windows injoignable ($GW : SMB, RPC, RDP, WinRM, HTTP, DNS…)" OK "10 ports testés, tous bloqués" \
+                    || add Réseau "Windows injoignable ($GW)" ÉCHEC "ports ouverts : $open_host"
+open_lan=$(ls "$TMP"/l_* 2>/dev/null | sed 's/.*l_//' | tr '\n' ' ')
+[ -z "$open_lan" ] && add Réseau "Réseau local et métadonnées cloud injoignables" OK "$(echo $LAN_TARGETS | wc -w) adresses testées" \
+                   || add Réseau "Réseau local injoignable" ÉCHEC "joignables : $open_lan"
+rm -rf "$TMP"
+
+v6=$(cat /proc/sys/net/ipv6/conf/all/disable_ipv6 2>/dev/null || echo 0)
+[ "$v6" = 1 ] && add Réseau "IPv6 désactivé" OK "" || add Réseau "IPv6 désactivé" ÉCHEC "disable_ipv6=$v6"
+nics=$(ls /sys/class/net | grep -v '^lo$' | tr '\n' ' ')
+[ "$(echo $nics | wc -w)" = 1 ] && add Réseau "Une seule interface réseau" OK "$nics" || add Réseau "Une seule interface réseau" ÉCHEC "$nics"
+nft list ruleset 2>/dev/null | grep -q 'table inet kaput' && add Réseau "Pare-feu interne rechargé" OK "défense en profondeur" \
+                                                       || add Réseau "Pare-feu interne rechargé" ÉCHEC ""
+
+# --- Canaux Hyper-V (VMBus) -----------------------------------------------------------------
+declare -A FORBIDDEN=(
+    [a9a0f4e7-5a45-4d96-b827-8a841e8c03e6]="échange de données KVP (infos de l'hôte)"
+    [34d14be3-dee4-41c8-9ae7-6b174977c192]="copie de fichiers depuis l'hôte"
+    [35fa2e29-ea23-4236-96ae-3a6ebacba440]="sauvegarde VSS"
+    [9527e630-d0ae-497b-adce-e80ab0175caf]="synchronisation de l'heure"
+    [44c4f61d-4444-4400-9d52-802e27ede19f]="périphérique PCI transmis"
+    [525074dc-8985-46e2-8057-a307dc18a502]="mémoire dynamique"
+)
+present=""
+found_bad=""
+for d in /sys/bus/vmbus/devices/*; do
+    [ -r "$d/class_id" ] || continue
+    c=$(tr -d '{}' < "$d/class_id" | tr 'A-F' 'a-f')
+    present="$present $c"
+    [ -n "${FORBIDDEN[$c]:-}" ] && found_bad="$found_bad ${FORBIDDEN[$c]};"
+done
+[ -z "$found_bad" ] && add "Hyper-V" "Aucun canal d'intégration superflu (KVP, copie de fichiers, VSS, heure, PCI)" OK "$(echo $present | wc -w) périphériques VMBus" \
+                    || add "Hyper-V" "Canaux d'intégration superflus" ÉCHEC "$found_bad"
+for daemon in hv_kvp_daemon hv_fcopy_daemon hv_fcopy_uio_daemon hv_vss_daemon; do
+    command -v "$daemon" >/dev/null 2>&1 && add "Hyper-V" "Démon $daemon absent" ÉCHEC "installé"
+done
+
+# --- Périphériques ------------------------------------------------------------------------
+disks=$(lsblk -dn -o NAME,TYPE | awk '$2=="disk"||$2=="rom"{print $1}' | tr '\n' ' ')
+[ "$(echo $disks | wc -w)" = 1 ] && add Périphériques "Un seul disque, pas de lecteur CD/DVD" OK "$disks" || add Périphériques "Un seul disque" ÉCHEC "$disks"
+usb=$(ls /sys/bus/usb/devices 2>/dev/null | wc -l)
+[ "$usb" = 0 ] && add Périphériques "Aucun périphérique USB" OK "" || add Périphériques "Aucun périphérique USB" ÉCHEC "$usb présent(s)"
+ls /dev/video* >/dev/null 2>&1 && add Périphériques "Aucune webcam" ÉCHEC "$(ls /dev/video*)" || add Périphériques "Aucune webcam" OK ""
+if [ -r /proc/asound/cards ] && ! grep -q 'no soundcards' /proc/asound/cards; then
+    add Périphériques "Aucune carte son ni micro matériels" ÉCHEC "$(head -c 120 /proc/asound/cards)"
+else
+    add Périphériques "Aucune carte son ni micro matériels" OK "le son passe uniquement par la fenêtre Kaput"
+fi
+[ -d /sys/class/bluetooth ] && add Périphériques "Aucun Bluetooth" ÉCHEC "" || add Périphériques "Aucun Bluetooth" OK ""
+ls /dev/usb/lp* /dev/lp* >/dev/null 2>&1 && add Périphériques "Aucune imprimante" ÉCHEC "" || add Périphériques "Aucune imprimante" OK ""
+
+# --- Élévation de privilèges dans la VM ------------------------------------------------------
+if command -v sudo >/dev/null 2>&1 || command -v pkexec >/dev/null 2>&1; then
+    add "VM" "sudo et pkexec absents" ÉCHEC "$(command -v sudo pkexec | tr '\n' ' ')"
+else
+    add "VM" "sudo et pkexec absents" OK ""
+fi
+suid=$(find / -xdev -perm -4000 -type f 2>/dev/null | tr '\n' ' ')
+add "VM" "Programmes setuid restants" INFO "$suid"
+
+# --- Données Windows ------------------------------------------------------------------------
+shares=$(findmnt -rn -t cifs,smb3,nfs,nfs4,9p,virtiofs,fuse,fuse.sshfs,vboxsf,ntfs,ntfs3,exfat -o TARGET 2>/dev/null | tr '\n' ' ')
+[ -z "$shares" ] && add "Données Windows" "Aucun dossier partagé ni lecteur Windows monté" OK "" || add "Données Windows" "Aucun dossier partagé" ÉCHEC "$shares"
+vfat=$(findmnt -rn -t vfat -o TARGET 2>/dev/null | grep -v '^/boot/efi$' | tr '\n' ' ')
+[ -z "$vfat" ] && add "Données Windows" "Aucun volume FAT étranger (hors partition de démarrage de la VM)" OK "" || add "Données Windows" "Volume FAT inattendu" ÉCHEC "$vfat"
+xini=/etc/xrdp/xrdp.ini
+if grep -qiE '^cliprdr=false' "$xini" && grep -qiE '^rdpdr=false' "$xini"; then
+    add "Données Windows" "Presse-papiers et lecteurs Windows refusés côté VM" OK "cliprdr=false, rdpdr=false"
+else
+    add "Données Windows" "Presse-papiers et lecteurs Windows refusés côté VM" ÉCHEC "voir $xini"
+fi
+
+# --- Navigateur et éphémérité ----------------------------------------------------------------
+[ "$(findmnt -rn -o FSTYPE -T /home/kaput 2>/dev/null)" = tmpfs ] && add Navigateur "Profil et téléchargements en mémoire vive" OK "/home/kaput (tmpfs)" \
+                                                                    || add Navigateur "Profil en mémoire vive" ÉCHEC "$(findmnt -rn -o FSTYPE -T /home/kaput)"
+[ -r /usr/lib/firefox-esr/distribution/policies.json ] && add Navigateur "Politiques de sécurité Firefox installées" OK "" || add Navigateur "Politiques Firefox" ÉCHEC "absentes"
+swap=$(swapon --noheadings 2>/dev/null | wc -l)
+[ "$swap" = 0 ] && add "Éphémère" "Pas de fichier d'échange dans la VM" OK "" || add "Éphémère" "Pas de swap" ÉCHEC "$swap"
+grep -q '^Storage=volatile' /etc/systemd/journald.conf.d/kaput.conf 2>/dev/null && add "Éphémère" "Journaux en mémoire vive" OK "" || add "Éphémère" "Journaux en mémoire vive" ÉCHEC ""
+
+if [ "$FAILS" = 0 ]; then
+    SUMMARY="<p class=\"sum ok\">Tous les contrôles d'isolation sont réussis.</p>"
+else
+    SUMMARY="<p class=\"sum ko\">$FAILS contrôle(s) en échec : fermez cette fenêtre et ne naviguez pas tant que ce n'est pas corrigé.</p>"
+fi
+
+cat > "$OUT.tmp" <<EOF
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Kaput — contrôle d'isolation</title>
+<style>
+body{font-family:"DejaVu Sans",sans-serif;margin:2rem auto;max-width:60rem;color:#2b1d14;background:#f7efe2}
+h1{color:#7a1f1f;letter-spacing:.05em}
+table{border-collapse:collapse;width:100%;background:#fff}
+td,th{border:1px solid #d9c7a8;padding:.4rem .6rem;text-align:left;font-size:.92rem}
+th{background:#7a1f1f;color:#fff}
+tr.ok td:nth-child(3){color:#1b6b2a;font-weight:bold}
+tr.ko td{background:#fde2e2} tr.ko td:nth-child(3){color:#a00;font-weight:bold}
+.sum{font-size:1.1rem;font-weight:bold;padding:.6rem;border-radius:.3rem}
+.sum.ok{background:#dff3e3;color:#1b6b2a}.sum.ko{background:#fde2e2;color:#a00}
+small{color:#6b5a48}
+</style></head><body>
+<h1>KAPUT</h1>
+<p>Contrôle d'isolation exécuté au démarrage de cette VM ($(date '+%d/%m/%Y %H:%M')). Tapez une adresse dans la barre ci-dessus pour naviguer.</p>
+$SUMMARY
+<table><tr><th>Catégorie</th><th>Contrôle</th><th>Résultat</th><th>Détail</th></tr>
+$ROWS
+</table>
+<p><small>Ces contrôles décrivent la VM vue de l'intérieur. Ils ne prouvent pas l'absence de faille dans Hyper-V lui-même.
+La fermeture de la fenêtre ou du navigateur détruit la session.</small></p>
+</body></html>
+EOF
+mv "$OUT.tmp" "$OUT"
+chmod 0644 "$OUT"
+exit 0

@@ -1,0 +1,92 @@
+{
+  "policies": {
+    "DisableAppUpdate": true,
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DisableFirefoxAccounts": true,
+    "DisablePocket": true,
+    "DisableProfileImport": true,
+    "DisableSetDesktopBackground": true,
+    "DisableFeedbackCommands": true,
+    "DisableDefaultBrowserAgent": true,
+    "DontCheckDefaultBrowser": true,
+    "NoDefaultBookmarks": true,
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "UserMessaging": {
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "MoreFromMozilla": false,
+      "SkipOnboarding": true,
+      "Locked": true
+    },
+    "FirefoxHome": { "SponsoredTopSites": false, "SponsoredStories": false, "Stories": false, "Locked": true },
+    "FirefoxSuggest": { "SponsoredSuggestions": false, "ImproveSuggest": false, "Locked": true },
+
+    "PasswordManagerEnabled": false,
+    "OfferToSaveLogins": false,
+    "AutofillAddressEnabled": false,
+    "AutofillCreditCardEnabled": false,
+    "PrimaryPassword": false,
+
+    "ExtensionSettings": { "*": { "installation_mode": "blocked" } },
+    "ExtensionUpdate": false,
+
+    "EncryptedMediaExtensions": { "Enabled": true, "Locked": true },
+
+    "DNSOverHTTPS": {
+      "Enabled": true,
+      "ProviderURL": "https://dns.quad9.net/dns-query",
+      "Fallback": false,
+      "Locked": true
+    },
+    "HttpsOnlyMode": "enabled",
+    "EnableTrackingProtection": {
+      "Value": true,
+      "Cryptomining": true,
+      "Fingerprinting": true,
+      "EmailTracking": true,
+      "Locked": false
+    },
+
+    "Permissions": {
+      "Camera": { "BlockNewRequests": true, "Locked": true },
+      "Microphone": { "BlockNewRequests": true, "Locked": true },
+      "Location": { "BlockNewRequests": true, "Locked": true },
+      "Notifications": { "BlockNewRequests": true, "Locked": true },
+      "VirtualReality": { "BlockNewRequests": true, "Locked": true },
+      "ScreenShare": { "BlockNewRequests": true, "Locked": true }
+    },
+
+    "PromptForDownloadLocation": false,
+    "DownloadDirectory": "${home}/Téléchargements",
+
+    "SanitizeOnShutdown": {
+      "Cache": true, "Cookies": true, "Downloads": true, "FormData": true,
+      "History": true, "Sessions": true, "SiteSettings": true, "OfflineApps": true, "Locked": true
+    },
+
+    "Preferences": {
+      "media.peerconnection.ice.default_address_only": { "Value": true, "Status": "locked" },
+      "media.peerconnection.ice.no_host": { "Value": true, "Status": "locked" },
+      "media.peerconnection.ice.proxy_only_if_behind_proxy": { "Value": true, "Status": "locked" },
+      "media.navigator.enabled": { "Value": false, "Status": "locked" },
+      "dom.webgpu.enabled": { "Value": false, "Status": "locked" },
+      "dom.gamepad.enabled": { "Value": false, "Status": "locked" },
+      "dom.webmidi.enabled": { "Value": false, "Status": "locked" },
+      "dom.vr.enabled": { "Value": false, "Status": "locked" },
+      "device.sensors.enabled": { "Value": false, "Status": "locked" },
+      "geo.enabled": { "Value": false, "Status": "locked" },
+      "browser.send_pings": { "Value": false, "Status": "locked" },
+      "network.dns.disablePrefetch": { "Value": true, "Status": "locked" },
+      "network.prefetch-next": { "Value": false, "Status": "locked" },
+      "network.http.speculative-parallel-limit": { "Value": 0, "Status": "locked" },
+      "browser.shell.checkDefaultBrowser": { "Value": false, "Status": "locked" },
+      "media.eme.enabled": { "Value": true, "Status": "locked" },
+      "media.gmp-widevinecdm.visible": { "Value": true, "Status": "locked" },
+      "media.gmp-widevinecdm.enabled": { "Value": true, "Status": "locked" },
+      "security.sandbox.content.level": { "Value": 4, "Status": "locked" },
+      "browser.tabs.warnOnClose": { "Value": false, "Status": "default" }
+    }
+  }
+}

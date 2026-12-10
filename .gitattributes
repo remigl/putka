@@ -1,0 +1,10 @@
+# Les fichiers destinés à la VM Linux doivent garder des fins de ligne LF, même extraits sous Windows.
+hyperv/guest/** text eol=lf
+*.sh text eol=lf
+# Scripts Windows : CRLF.
+*.ps1 text eol=crlf
+*.psm1 text eol=crlf
+*.psd1 text eol=crlf
+*.cmd text eol=crlf
+*.ico binary
+*.png binary
