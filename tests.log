@@ -1,0 +1,79 @@
+PowerShell 5.1.26100.33822
+[OK]    Syntaxe kaput.psd1
+[OK]    Encodage kaput.psd1 (BOM si accents)
+[OK]    Syntaxe Kaput.psm1
+[OK]    Encodage Kaput.psm1 (BOM si accents)
+[OK]    Syntaxe Run-Tests.ps1
+[OK]    Encodage Run-Tests.ps1 (BOM si accents)
+[OK]    Syntaxe Build-KaputBase.ps1
+[OK]    Encodage Build-KaputBase.ps1 (BOM si accents)
+[OK]    Syntaxe Install-Kaput.ps1
+[OK]    Encodage Install-Kaput.ps1 (BOM si accents)
+[OK]    Syntaxe Start-Kaput.ps1
+[OK]    Encodage Start-Kaput.ps1 (BOM si accents)
+[OK]    Syntaxe Test-KaputIsolation.ps1
+[OK]    Encodage Test-KaputIsolation.ps1 (BOM si accents)
+[OK]    Syntaxe Uninstall-Kaput.ps1
+[OK]    Encodage Uninstall-Kaput.ps1 (BOM si accents)
+[OK]    Configuration lisible
+[OK]    Passerelle dans le sous-réseau
+[OK]    VM de mise à jour sur une autre adresse que les sessions
+[OK]    Délais de mise à jour cohérents (6 < 7 < 14 jours)
+[OK]    Verrou libre détecté comme libre
+[OK]    Verrou tenu par un autre processus détecté
+[OK]    Plage interdite ? 169.254.169.254 → True
+[OK]    Plage interdite ? 255.255.255.255 → True
+[OK]    Plage interdite ? 172.16.5.4 → True
+[OK]    Plage interdite ? 8.8.8.8 → False
+[OK]    Plage interdite ? 239.255.255.250 → True
+[OK]    Plage interdite ? 0.0.0.0 → True
+[OK]    Plage interdite ? 10.254.254.1 → True
+[OK]    Plage interdite ? 100.64.0.1 → True
+[OK]    Plage interdite ? 172.31.255.255 → True
+[OK]    Plage interdite ? 1.1.1.1 → False
+[OK]    Plage interdite ? 127.0.0.1 → True
+[OK]    Plage interdite ? 151.101.1.69 → False
+[OK]    Plage interdite ? 192.168.1.1 → True
+[OK]    Plage interdite ? 9.9.9.9 → False
+[OK]    Plage interdite ? 172.32.0.1 → False
+[OK]    Plage interdite ? 224.0.0.251 → True
+[OK]    VHD 8388608 : taille = données + 512 octets
+[OK]    VHD 8388608 : monté par Windows
+[OK]    VHD 8388608 : taille reconnue
+[OK]    VHD 3221225472 : taille = données + 512 octets
+[OK]    VHD 3221225472 : monté par Windows
+[OK]    VHD 3221225472 : taille reconnue
+[OK]    VMConnect : XML valide, 17 réglages
+[OK]    VMConnect : ClipboardRedirection = False
+[OK]    VMConnect : PrinterRedirection = False
+[OK]    VMConnect : EnablePrinterRedirection = False
+[OK]    VMConnect : SmartCardsRedirection = False
+[OK]    VMConnect : AudioCaptureRedirectionMode = False
+[OK]    VMConnect : WebAuthnRedirection = False
+[OK]    VMConnect : FullScreen = False
+[OK]    VMConnect : UseAllMonitors = False
+[OK]    VMConnect : RedirectedDrives vide
+[OK]    VMConnect : RedirectedPnpDevices vide
+[OK]    VMConnect : RedirectedUsbDevices vide
+[OK]    VMConnect : sortie audio redirigée
+[OK]    VMConnect : réglages enregistrés (pas de boîte de dialogue)
+[OK]    Surveillance : réglages sûrs reconnus
+[OK]    Surveillance : presse-papiers activé détecté
+[OK]    LF uniquement : provision.sh
+[OK]    LF uniquement : nftables.conf
+[OK]    LF uniquement : policies.json
+[OK]    LF uniquement : openbox-rc.xml
+[OK]    LF uniquement : autoconfig.js
+[OK]    LF uniquement : kaput.cfg
+[OK]    LF uniquement : kaput-blacklist.conf
+[OK]    LF uniquement : kaput.conf
+[OK]    LF uniquement : 50-kaput.rules
+[OK]    LF uniquement : 90-kaput.conf
+[OK]    LF uniquement : kaput.conf
+[OK]    LF uniquement : kaput.conf
+[OK]    LF uniquement : kaput-selftest.service
+[OK]    LF uniquement : startwm.sh
+[OK]    LF uniquement : kaput-browser
+[OK]    LF uniquement : kaput-selftest
+
+Tous les tests sont réussis

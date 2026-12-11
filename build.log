@@ -1,0 +1,100 @@
+Inno Setup 6 Command-Line Compiler
+Copyright (C) 1997-2026 Jordan Russell. All rights reserved.
+Portions Copyright (C) 2000-2026 Martijn Laan. All rights reserved.
+Portions Copyright (C) 2001-2004 Alex Yackimoff. All rights reserved.
+https://www.innosetup.com
+
+Compiler engine version: Inno Setup 6.7.1
+Non-commercial use only
+
+Preprocessing
+   Reading file: C:\Program Files (x86)\Inno Setup 6\ISPPBuiltins.iss
+Parsing [Setup] section, line 9
+Parsing [Setup] section, line 10
+Parsing [Setup] section, line 11
+Parsing [Setup] section, line 12
+Parsing [Setup] section, line 13
+Parsing [Setup] section, line 14
+Parsing [Setup] section, line 15
+Parsing [Setup] section, line 16
+Parsing [Setup] section, line 17
+Parsing [Setup] section, line 18
+Parsing [Setup] section, line 19
+Parsing [Setup] section, line 20
+Parsing [Setup] section, line 21
+Parsing [Setup] section, line 22
+Parsing [Setup] section, line 23
+Parsing [Setup] section, line 24
+Parsing [Setup] section, line 25
+Parsing [Setup] section, line 26
+Parsing [Setup] section, line 27
+Parsing [Setup] section, line 28
+Parsing [Setup] section, line 29
+Parsing [Setup] section, line 30
+Parsing [Setup] section, line 31
+Parsing [Setup] section, line 32
+Parsing [Setup] section, line 33
+Creating output directory: D:\a\putka\putka\src\out
+Reading file (LicenseFile)
+Reading file (WizardImageFile)
+Reading file (WizardSmallImageFile)
+Preparing Setup program executable
+   Verification successful
+   Updating icons (Setup.e32)
+   Updating version info (Setup.e32)
+Determining language code pages
+Parsing [Languages] section, line 36
+   Reading file: C:\Program Files (x86)\Inno Setup 6\Languages\French.isl
+   Messages in script file
+Reading default messages from Default.isl
+Parsing [Languages] section, line 36
+   Reading file: C:\Program Files (x86)\Inno Setup 6\Languages\French.isl
+Parsing [LangOptions], [Messages], and [CustomMessages] sections
+   Messages in script file
+Reading [Code] section
+Parsing [Icons] section, line 45
+Parsing [Icons] section, line 46
+Parsing [Icons] section, line 47
+Parsing [Icons] section, line 48
+Parsing [Icons] section, line 49
+Parsing [UninstallDelete] section, line 55
+Parsing [UninstallRun] section, line 52
+Parsing [Files] section, line 42
+Compiling [Code] section
+Creating setup files
+   Verification successful
+   Updating icons (Setup.exe)
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\Build-KaputBase.ps1
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\Install-Kaput.ps1
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\Kaput.cmd
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\README.md
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\Start-Kaput.ps1
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\Test-KaputIsolation.ps1
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\Uninstall-Kaput.ps1
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\assets\kaput-256.png
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\assets\kaput.ico
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\config\kaput.psd1
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\guest\provision.sh
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\guest\rootfs\etc\nftables.conf
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\guest\rootfs\etc\firefox\policies\policies.json
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\guest\rootfs\etc\kaput\openbox-rc.xml
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\guest\rootfs\etc\kaput\firefox\autoconfig.js
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\guest\rootfs\etc\kaput\firefox\kaput.cfg
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\guest\rootfs\etc\modprobe.d\kaput-blacklist.conf
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\guest\rootfs\etc\modules-load.d\kaput.conf
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\guest\rootfs\etc\polkit-1\rules.d\50-kaput.rules
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\guest\rootfs\etc\sysctl.d\90-kaput.conf
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\guest\rootfs\etc\systemd\coredump.conf.d\kaput.conf
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\guest\rootfs\etc\systemd\journald.conf.d\kaput.conf
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\guest\rootfs\etc\systemd\system\kaput-selftest.service
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\guest\rootfs\etc\xrdp\startwm.sh
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\guest\rootfs\usr\local\bin\kaput-browser
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\guest\rootfs\usr\local\sbin\kaput-selftest
+   Compressing: D:\a\putka\putka\src\hyperv\installer\..\lib\Kaput.psm1
+   Compressing Setup program executable
+   Updating version info (Setup.exe)
+   Updating manifest (Setup.exe)
+
+
+Successful compile (0.860 sec). Resulting Setup program filename is:
+D:\a\putka\putka\src\out\Kaput-Setup-0.0.0-dev.6.exe
