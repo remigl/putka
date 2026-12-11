@@ -23,6 +23,8 @@ Puis double-cliquez sur **Kaput** sur le Bureau.
 ### Ce que vous obtenez
 
 - **Firefox dans une VM Debian 13 neuve** à chaque lancement, avec son, vidéo et DRM (Netflix, etc.).
+- **VPN intégré de Firefox** disponible : bouton VPN dans la barre d'outils, connexion à un compte Mozilla
+  à chaque session (la synchronisation reste interdite).
 - **Aucun échange avec Windows** : pas de presse-papiers, de fichiers, de lecteurs, d'USB, de webcam ni
   de micro.
 - **Internet uniquement** : Windows, votre réseau local et votre box sont bloqués par Hyper-V, en

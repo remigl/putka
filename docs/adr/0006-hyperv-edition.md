@@ -36,6 +36,7 @@ amendés ainsi :
 | Aucune NIC, proxy vsock (ADR 0003) | NIC synthétique + NAT + **ACL Hyper-V hors de la VM** | Compatibilité streaming (UDP/QUIC) sans code réseau maison |
 | D3 : JIT désactivé | JIT actif | Exigence de streaming |
 | D5 : pas de Widevine | Widevine autorisé (téléchargé par Firefox, en RAM) | Exigence explicite |
+| Firefox ESR de Debian | Firefox standard du dépôt APT officiel de Mozilla (clé vérifiée par empreinte), comptes Mozilla autorisés pour le seul VPN intégré, synchronisation verrouillée | Exigence explicite : VPN gratuit de Firefox (Firefox 149+) ; correctifs plus rapides |
 | D6 : audio désactivé | Sortie audio via RDP ; micro désactivé | Exigence explicite |
 | Protocole d'affichage minimal maison (ADR 0005) | Client RDP de Windows (VMConnect) | Disponible ; seule voie offrant le son sous Hyper-V pour un invité Linux |
 | TUF + signature (ADR 0004) | Image Debian officielle vérifiée par SHA-512 en HTTPS, reconstruite localement ; hash SHA-256 vérifié à chaque session | Pas d'infrastructure de distribution d'images à ce stade |

@@ -16,6 +16,17 @@
 [CmdletBinding()]
 param([switch]$Listener, [int]$ListenSeconds = 120, [switch]$AfterSession)
 
+# Hyper-V n'est accessible qu'en PowerShell 64 bits : relance automatique si besoin (ISE x86, etc.).
+if (-not [Environment]::Is64BitProcess -and [Environment]::Is64BitOperatingSystem) {
+    $ps64 = Join-Path $env:WINDIR 'Sysnative\WindowsPowerShell\v1.0\powershell.exe'
+    $relaunch = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"") + @($args)
+    foreach ($k in $PSBoundParameters.Keys) {
+        $v = $PSBoundParameters[$k]
+        if ($v -is [switch]) { if ($v.IsPresent) { $relaunch += "-$k" } } else { $relaunch += "-$k"; $relaunch += "$v" }
+    }
+    $p = Start-Process -FilePath $ps64 -ArgumentList $relaunch -Wait -PassThru -NoNewWindow
+    exit $p.ExitCode
+}
 $ErrorActionPreference = 'Stop'
 $env:PSModulePath = "$env:WINDIR\System32\WindowsPowerShell\v1.0\Modules"
 Import-Module (Join-Path $PSScriptRoot 'lib\Kaput.psm1') -Force

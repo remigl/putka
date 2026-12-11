@@ -14,6 +14,17 @@
 [CmdletBinding()]
 param([switch]$SkipBaseBuild, [switch]$FromInstaller)
 
+# Hyper-V n'est accessible qu'en PowerShell 64 bits : relance automatique si besoin (ISE x86, etc.).
+if (-not [Environment]::Is64BitProcess -and [Environment]::Is64BitOperatingSystem) {
+    $ps64 = Join-Path $env:WINDIR 'Sysnative\WindowsPowerShell\v1.0\powershell.exe'
+    $relaunch = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"") + @($args)
+    foreach ($k in $PSBoundParameters.Keys) {
+        $v = $PSBoundParameters[$k]
+        if ($v -is [switch]) { if ($v.IsPresent) { $relaunch += "-$k" } } else { $relaunch += "-$k"; $relaunch += "$v" }
+    }
+    $p = Start-Process -FilePath $ps64 -ArgumentList $relaunch -Wait -PassThru -NoNewWindow
+    exit $p.ExitCode
+}
 $ErrorActionPreference = 'Stop'
 $env:PSModulePath = "$env:WINDIR\System32\WindowsPowerShell\v1.0\Modules"
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -29,18 +40,51 @@ try {
 # --- 1. Prérequis ---------------------------------------------------------------
 $os = Get-CimInstance Win32_OperatingSystem
 if ([int]$os.BuildNumber -lt 19045) { throw "Windows trop ancien (build $($os.BuildNumber)). Windows 10 22H2 ou Windows 11 requis." }
-$feature = Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -ErrorAction SilentlyContinue
-if (-not $feature) { throw 'Hyper-V n''est pas disponible sur cette édition de Windows (Windows Famille non pris en charge).' }
+# Hyper-V complet : hyperviseur, services ET module PowerShell. Une activation partielle (par exemple
+# par un autre logiciel) laisse l'hyperviseur sans les outils dont Kaput a besoin.
+$parts = 'Microsoft-Hyper-V-All', 'Microsoft-Hyper-V', 'Microsoft-Hyper-V-Hypervisor', 'Microsoft-Hyper-V-Services',
+         'Microsoft-Hyper-V-Management-PowerShell', 'Microsoft-Hyper-V-Tools-All'
+$states = @{}
+foreach ($p in $parts) {
+    $f = Get-WindowsOptionalFeature -Online -FeatureName $p -ErrorAction SilentlyContinue
+    $states[$p] = if ($f) { [string]$f.State } else { 'Absent' }
+}
+if ($states['Microsoft-Hyper-V-All'] -eq 'Absent') {
+    throw 'Hyper-V n''existe pas sur cette édition de Windows. Kaput exige Windows 10/11 Pro, Entreprise ou Éducation (Windows Famille non pris en charge).'
+}
+$missing = @($parts | Where-Object { $states[$_] -ne 'Enabled' })
 $cs = Get-CimInstance Win32_ComputerSystem
-if ($feature.State -ne 'Enabled') {
-    $proc = Get-CimInstance Win32_Processor | Select-Object -First 1
+$proc = Get-CimInstance Win32_Processor | Select-Object -First 1
+if ($missing.Count -gt 0) {
     if (-not $cs.HypervisorPresent -and -not $proc.VirtualizationFirmwareEnabled) {
         throw 'La virtualisation matérielle (Intel VT-x / AMD-V) est désactivée dans le BIOS/UEFI. Activez-la puis relancez.'
     }
-    Write-Host 'Activation de Hyper-V…' -ForegroundColor Yellow
-    Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart | Out-Null
-    Write-Host 'Hyper-V est activé. Redémarrez Windows, puis relancez Install-Kaput.ps1.' -ForegroundColor Yellow
-    Write-Host 'Remarque : VirtualBox et VMware fonctionneront ensuite au-dessus de Hyper-V (plus lentement).' -ForegroundColor Gray
+    Write-Host ("Activation des composants Hyper-V manquants : {0}" -f ($missing -join ', ')) -ForegroundColor Yellow
+    $res = Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart
+    if ($res.RestartNeeded) {
+        Write-Host 'Hyper-V est activé. Windows doit redémarrer, puis relancez l''installation.' -ForegroundColor Yellow
+        Write-Host 'Remarque : VirtualBox et VMware fonctionneront ensuite au-dessus de Hyper-V (plus lentement).' -ForegroundColor Gray
+        $code = 3010
+        exit 3010
+    }
+}
+
+# L'hyperviseur doit réellement tourner. Un logiciel (VirtualBox, ancien émulateur Android…) a pu le
+# désactiver au démarrage avec « bcdedit /set hypervisorlaunchtype off ».
+$cs = Get-CimInstance Win32_ComputerSystem
+if (-not $cs.HypervisorPresent) {
+    $bcd = (& bcdedit.exe /enum '{current}') -join "`n"
+    if ($bcd -match 'hypervisorlaunchtype\s+Off') {
+        Write-Host 'L''hyperviseur Windows est désactivé au démarrage (hypervisorlaunchtype = Off). Réactivation…' -ForegroundColor Yellow
+        & bcdedit.exe /set '{current}' hypervisorlaunchtype auto | Out-Null
+        Write-Host 'Windows doit redémarrer, puis relancez l''installation.' -ForegroundColor Yellow
+        $code = 3010
+        exit 3010
+    }
+    if (-not $proc.VirtualizationFirmwareEnabled) {
+        throw 'La virtualisation matérielle (Intel VT-x / AMD-V) est désactivée dans le BIOS/UEFI. Activez-la, puis relancez.'
+    }
+    Write-Host 'Hyper-V est installé mais pas encore actif : redémarrez Windows, puis relancez l''installation.' -ForegroundColor Yellow
     $code = 3010
     exit 3010
 }

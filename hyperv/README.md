@@ -22,7 +22,7 @@ WINDOWS (hôte)                                               │  VM « Kaput-S
   ├─ applique les règles réseau Hyper-V                      │   ├─ xrdp (écoute le socket Hyper-V
   ├─ ouvre VMConnect (écran, clavier, souris, son)           │   │   UNIQUEMENT ; pas d'IP)
   └─ détruit tout à la fermeture et vérifie                  │   ├─ openbox (sans menu ni raccourci)
-                                                             │   └─ Firefox ESR, profil en RAM
+                                                             │   └─ Firefox, profil en RAM
  Hyper-V (hyperviseur de type 1)  ═══ frontière ═══════════════
   ├─ commutateur INTERNE « KaputSwitch » (aucun lien au réseau physique)
   │    └─ règles ACL appliquées par le commutateur, hors de la VM
@@ -65,8 +65,9 @@ disque libre.
 
 - **Image cloud officielle** (`debian-13-generic-amd64.raw`) : minimale, sans bureau, publiée par l'équipe
   Debian Cloud, prise en charge sous Hyper-V (pilotes `hv_*`, démarrage UEFI sécurisé signé Microsoft).
-- **Firefox ESR** directement dans Debian, corrigé par l'équipe sécurité Debian, avec la prise en charge
-  DRM (Widevine) nécessaire au streaming.
+- **Firefox (version standard)** depuis le dépôt APT officiel de Mozilla, dont la clé de signature est
+  vérifiée par son empreinte. Il reçoit les correctifs avant Firefox ESR, prend en charge les DRM
+  (Widevine) et inclut le **VPN intégré de Firefox** (Firefox 149 et plus).
 - **glibc**, ce qui évite les problèmes de compatibilité du sandbox de Firefox (contrairement à Alpine).
 - **xrdp** et le module audio PipeWire pour xrdp sont disponibles dans Debian 13.
 - Alternatives écartées : Ubuntu (Firefox uniquement en snap), Fedora (cycle de 13 mois, pas d'image
@@ -101,7 +102,8 @@ hyperv/
         ├── etc/systemd/journald.conf.d/kaput.conf
         ├── etc/systemd/system/kaput-selftest.service
         ├── etc/xrdp/startwm.sh
-        ├── usr/lib/firefox-esr/distribution/policies.json
+        ├── etc/firefox/policies/policies.json
+        ├── etc/kaput/firefox/autoconfig.js, kaput.cfg
         ├── usr/local/bin/kaput-browser
         └── usr/local/sbin/kaput-selftest
 ```
@@ -261,6 +263,25 @@ et refusé par l'ACL.
 | WebRTC limité à l'adresse par défaut, pas de caméra/micro | Visio impossible (non demandée) | Pas de fuite d'IP locale ni de périphérique |
 | HTTPS uniquement, anti-pistage strict | Quelques sites HTTP demandent une confirmation | Protection contre l'interception |
 | Profil neuf à chaque session | Reconnexion aux services à chaque fois | Aucun cookie ni session ne survit |
+| VPN intégré de Firefox autorisé (compte Mozilla, sans synchronisation) | Aucun impact notable | IP masquée aux sites ; connexion au compte à chaque session |
+
+### H.3 bis VPN intégré de Firefox
+
+Le bouton **VPN** de la barre d'outils de Firefox masque votre adresse IP aux sites visités. Le trafic de
+Firefox passe alors par les serveurs de Mozilla. C'est gratuit, sans abonnement.
+
+- **Connexion à un compte Mozilla obligatoire**, exigée par Mozilla pour compter l'usage. La session est
+  jetable, donc il faut se reconnecter **à chaque session** : Kaput ne conserve aucun identifiant, par
+  conception. Mozilla peut demander un code envoyé par e-mail.
+- **Utilisez un compte Mozilla dédié à Kaput**, distinct de celui de votre Firefox Windows. La
+  synchronisation est de toute façon **verrouillée** : favoris, historique, mots de passe, onglets,
+  extensions et réglages ne sont jamais synchronisés.
+- **Ce que le VPN protège** : votre IP vis-à-vis des sites et de votre réseau local. **Ce qu'il ne protège
+  pas** : il ne rend pas un site malveillant inoffensif (la VM s'en charge), et Mozilla voit les
+  destinations.
+- **Disponibilité** : Mozilla déploie le VPN progressivement selon les pays. S'il n'est pas encore
+  ouvert en Belgique pour votre compte, le bouton peut rester inactif. Kaput l'autorise, mais ne peut pas
+  forcer Mozilla à l'activer.
 
 ### H.4 Modèle de menace : site malveillant → navigateur → VM → Windows
 
@@ -285,6 +306,18 @@ et refusé par l'ACL.
    évasion. Garder Windows à jour est indispensable.
 4. **Persistance.** Elle est impossible au-delà de la session, sauf faille de l'hyperviseur : le disque
    différentiel est supprimé, et l'image de base est en lecture seule, vérifiée par empreinte.
+
+### H.5 Dépannage : « Le module PowerShell Hyper-V est absent »
+
+L'installateur (version 1.1 et suivantes) répare ces cas lui-même :
+- **Hyper-V activé partiellement** (par un autre logiciel) : les composants manquants, dont le module
+  PowerShell, sont activés, avec un redémarrage si nécessaire.
+- **Hyperviseur désactivé au démarrage** (`hypervisorlaunchtype Off`, souvent laissé par VirtualBox ou un
+  émulateur Android) : il est réactivé, puis Windows redémarre.
+- **PowerShell 32 bits** (« Windows PowerShell ISE (x86) ») : le script se relance en 64 bits.
+
+Si l'erreur persiste, vérifiez que la virtualisation est activée dans le BIOS/UEFI (Intel VT-x ou AMD-V,
+parfois appelée « SVM Mode »).
 
 ## I. Tests
 

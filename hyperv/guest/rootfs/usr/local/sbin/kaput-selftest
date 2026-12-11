@@ -126,7 +126,9 @@ fi
 # --- Navigateur et éphémérité ----------------------------------------------------------------
 [ "$(findmnt -rn -o FSTYPE -T /home/kaput 2>/dev/null)" = tmpfs ] && add Navigateur "Profil et téléchargements en mémoire vive" OK "/home/kaput (tmpfs)" \
                                                                     || add Navigateur "Profil en mémoire vive" ÉCHEC "$(findmnt -rn -o FSTYPE -T /home/kaput)"
-[ -r /usr/lib/firefox-esr/distribution/policies.json ] && add Navigateur "Politiques de sécurité Firefox installées" OK "" || add Navigateur "Politiques Firefox" ÉCHEC "absentes"
+[ -r /etc/firefox/policies/policies.json ] && add Navigateur "Politiques de sécurité Firefox installées" OK "" || add Navigateur "Politiques Firefox" ÉCHEC "absentes"
+FFV=$(firefox --version 2>/dev/null | grep -oE '[0-9]+' | head -1)
+[ "${FFV:-0}" -ge 149 ] && add Navigateur "Firefox récent (VPN intégré disponible)" OK "version ${FFV}" || add Navigateur "Firefox récent" ÉCHEC "version ${FFV:-inconnue}"
 swap=$(swapon --noheadings 2>/dev/null | wc -l)
 [ "$swap" = 0 ] && add "Éphémère" "Pas de fichier d'échange dans la VM" OK "" || add "Éphémère" "Pas de swap" ÉCHEC "$swap"
 grep -q '^Storage=volatile' /etc/systemd/journald.conf.d/kaput.conf 2>/dev/null && add "Éphémère" "Journaux en mémoire vive" OK "" || add "Éphémère" "Journaux en mémoire vive" ÉCHEC ""

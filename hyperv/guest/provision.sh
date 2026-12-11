@@ -31,18 +31,31 @@ log "Mise à jour du système"
 apt-get update
 apt-get -y -o Dpkg::Options::=--force-confold full-upgrade
 
+log "Dépôt officiel de Mozilla (Firefox à jour, nécessaire au VPN intégré de Firefox)"
+MOZ_FPR=35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3
+apt-get -y install --no-install-recommends gnupg
+install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://packages.mozilla.org/apt/repo-signing-key.gpg -o /etc/apt/keyrings/packages.mozilla.org.asc
+GOT=$(gpg -n -q --import --import-options import-show /etc/apt/keyrings/packages.mozilla.org.asc 2>/dev/null | awk '/^pub/{getline; gsub(/ /,""); print; exit}')
+if [ "$GOT" != "$MOZ_FPR" ]; then
+    log "ERREUR : empreinte de la clé Mozilla inattendue ($GOT)"; exit 1
+fi
+printf 'Types: deb\nURIs: https://packages.mozilla.org/apt\nSuites: mozilla\nComponents: main\nSigned-By: /etc/apt/keyrings/packages.mozilla.org.asc\n' > /etc/apt/sources.list.d/mozilla.sources
+printf 'Package: *\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n' > /etc/apt/preferences.d/mozilla
+apt-get update
+
 log "Installation des paquets nécessaires (et rien d'autre)"
 apt-get -y -o Dpkg::Options::=--force-confold install --no-install-recommends \
     xrdp xorgxrdp xserver-xorg-core x11-xkb-utils x11-xserver-utils \
     openbox \
-    firefox-esr firefox-esr-l10n-fr \
+    firefox firefox-l10n-fr \
     pipewire pipewire-pulse wireplumber pipewire-module-xrdp libpipewire-0.3-modules-xrdp dbus-user-session \
     nftables systemd-resolved systemd-timesyncd polkitd \
     locales fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji \
     ca-certificates curl
 
 log "Suppression des composants inutiles ou dangereux"
-for p in openssh-server openssh-sftp-server unattended-upgrades hyperv-daemons qemu-guest-agent \
+for p in gnupg openssh-server openssh-sftp-server unattended-upgrades hyperv-daemons qemu-guest-agent \
          cloud-guest-utils-extra avahi-daemon cups cups-daemon bluez modemmanager \
          network-manager sudo; do
     if dpkg -s "$p" >/dev/null 2>&1; then apt-get -y purge "$p" || true; fi
@@ -53,6 +66,14 @@ apt-get clean
 log "Installation des fichiers de configuration Kaput"
 cp -a "$STAGE"/. /
 chmod 0755 /usr/local/bin/kaput-browser /usr/local/sbin/kaput-selftest /etc/xrdp/startwm.sh
+
+log "Firefox : réglages verrouillés (autoconfig) — VPN intégré autorisé, synchronisation interdite"
+FFDIR=$(dirname "$(readlink -f "$(command -v firefox)")")
+[ -n "$FFDIR" ] && [ -d "$FFDIR" ] || { log "ERREUR : Firefox introuvable"; exit 1; }
+install -d "$FFDIR/defaults/pref"
+cp /etc/kaput/firefox/autoconfig.js "$FFDIR/defaults/pref/autoconfig.js"
+cp /etc/kaput/firefox/kaput.cfg "$FFDIR/kaput.cfg"
+chmod 0644 "$FFDIR/defaults/pref/autoconfig.js" "$FFDIR/kaput.cfg"
 
 log "Locale et clavier"
 sed -i "s/^# *${KAPUT_LOCALE} /${KAPUT_LOCALE} /" /etc/locale.gen

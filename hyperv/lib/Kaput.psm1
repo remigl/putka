@@ -55,8 +55,11 @@ function Assert-KaputAdmin {
 }
 
 function Assert-KaputHyperV {
+    if (-not [Environment]::Is64BitProcess) {
+        throw 'PowerShell 32 bits détecté (par exemple « PowerShell ISE (x86) ») : le module Hyper-V n''y est pas visible. Utilisez Windows PowerShell 64 bits ou l''installateur Kaput-Setup.exe.'
+    }
     if (-not (Get-Module -ListAvailable -Name Hyper-V)) {
-        throw 'Le module PowerShell Hyper-V est absent. Lancez Install-Kaput.ps1 (Hyper-V doit être activé ; Windows Famille n''est pas pris en charge).'
+        throw 'Le module PowerShell Hyper-V est absent (composant « Module Hyper-V pour Windows PowerShell » non activé). Relancez l''installation : elle active les composants manquants.'
     }
     Import-Module Hyper-V -ErrorAction Stop | Out-Null
     $svc = Get-Service -Name vmms -ErrorAction SilentlyContinue
